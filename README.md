@@ -291,11 +291,8 @@ To demonstrate the Prod gate specifically, change the QA policy set action from 
 
 ---
 
----
-
 ## Resources
 
 - [Harness STO Overview](https://developer.harness.io/docs/security-testing-orchestration)
 - [Aqua Trivy scanner reference](https://developer.harness.io/docs/security-testing-orchestration/sto-techref-category/trivy/aqua-trivy-scanner-reference)
 - [Create OPA policies for STO](https://developer.harness.io/security-testing-orchestration/use-sto/enforce-sto-policies-for-governance/create-opa-policies)
-- [STO pipeline security gates](https://developer.harness.io/docs/security-testing-orchestration/use-sto/set-up-sto-pipelines/set-up-security-gates)
