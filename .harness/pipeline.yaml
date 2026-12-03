@@ -1,0 +1,484 @@
+pipeline:
+  name: STO Complex Orchestration Pipeline
+  identifier: STO_Complex_Orchestration_Pipeline
+  projectIdentifier: YOUR_PROJECT_ID
+  orgIdentifier: YOUR_ORG_ID
+  tags: {}
+  stages:
+    - stage:
+        name: Build
+        identifier: build
+        type: CI
+        spec:
+          cloneCodebase: true
+          platform:
+            os: Linux
+            arch: Amd64
+          runtime:
+            type: Cloud
+            spec: {}
+          execution:
+            steps:
+              - step:
+                  type: BuildAndPushDockerRegistry
+                  name: Build and Push
+                  identifier: build_and_push
+                  spec:
+                    connectorRef: YOUR_DOCKERHUB_CONNECTOR
+                    repo: YOUR_DOCKER_USERNAME/ecommerce-sto-app
+                    tags:
+                      - <+pipeline.sequenceId>
+                    caching: true
+    - stage:
+        name: Scan - Dev
+        identifier: scan_dev
+        type: SecurityTests
+        spec:
+          cloneCodebase: false
+          platform:
+            os: Linux
+            arch: Amd64
+          runtime:
+            type: Cloud
+            spec: {}
+          execution:
+            steps:
+              - parallel:
+                  - step:
+                      type: AquaTrivy
+                      name: Scan ecommerce-app - Dev
+                      identifier: scan_ecommerce_dev
+                      spec:
+                        mode: orchestration
+                        config: default
+                        target:
+                          type: container
+                          name: ecommerce-sto-app
+                          variant: <+pipeline.sequenceId>
+                        advanced:
+                          log:
+                            level: info
+                          fail_on_severity: none
+                        privileged: true
+                        image:
+                          type: docker_v2
+                          tag: <+pipeline.sequenceId>
+                          name: YOUR_DOCKER_USERNAME/ecommerce-sto-app
+                          domain: index.docker.io
+                        sbom:
+                          format: spdx-json
+                      enforce:
+                        policySets:
+                          - YOUR_DEV_POLICY_SET
+                      timeout: 10m
+                  - step:
+                      type: AquaTrivy
+                      name: Scan postgres - Dev
+                      identifier: scan_postgres_dev
+                      spec:
+                        mode: orchestration
+                        config: default
+                        target:
+                          type: container
+                          name: postgres
+                          variant: 16-alpine
+                        advanced:
+                          log:
+                            level: info
+                          fail_on_severity: none
+                        image:
+                          type: docker_v2
+                          name: postgres
+                          tag: 16-alpine
+                          domain: index.docker.io
+                      enforce:
+                        policySets:
+                          - YOUR_DEV_POLICY_SET
+                      timeout: 10m
+                  - step:
+                      type: AquaTrivy
+                      name: Scan nginx - Dev
+                      identifier: scan_nginx_dev
+                      spec:
+                        mode: orchestration
+                        config: default
+                        target:
+                          type: container
+                          name: nginx
+                          variant: 1.27-alpine
+                        advanced:
+                          log:
+                            level: info
+                          fail_on_severity: none
+                        image:
+                          type: docker_v2
+                          name: nginx
+                          tag: 1.27-alpine
+                          domain: index.docker.io
+                      enforce:
+                        policySets:
+                          - YOUR_DEV_POLICY_SET
+                      timeout: 10m
+    - stage:
+        name: Deploy to Dev
+        identifier: deploy_to_dev
+        type: Deployment
+        spec:
+          deploymentType: Kubernetes
+          service:
+            serviceRef: YOUR_SERVICE_REF
+            serviceInputs:
+              serviceDefinition:
+                type: Kubernetes
+                spec:
+                  artifacts:
+                    primary:
+                      primaryArtifactRef: <+input>
+                      sources: <+input>
+          environment:
+            environmentRef: YOUR_DEV_ENV_REF
+            deployToAll: false
+            infrastructureDefinitions:
+              - identifier: YOUR_DEV_INFRA_REF
+          execution:
+            steps:
+              - step:
+                  type: ShellScript
+                  name: Create Dev Namespace
+                  identifier: create_dev_namespace
+                  spec:
+                    shell: Bash
+                    executionTarget: {}
+                    source:
+                      type: Inline
+                      spec:
+                        script: kubectl create namespace dev --dry-run=client -o yaml | kubectl apply -f -
+                    environmentVariables: []
+                    outputVariables: []
+                  timeout: 5m
+              - step:
+                  type: K8sRollingDeploy
+                  name: Deploy to Dev
+                  identifier: deploy_dev
+                  spec:
+                    skipDryRun: false
+                    pruningEnabled: false
+                  timeout: 10m
+            rollbackSteps:
+              - step:
+                  type: K8sRollingRollback
+                  name: Rollback Dev
+                  identifier: rollback_dev
+                  spec: {}
+                  timeout: 10m
+        tags: {}
+        failureStrategies:
+          - onFailure:
+              errors:
+                - AllErrors
+              action:
+                type: StageRollback
+    - stage:
+        name: Scan - QA
+        identifier: scan_qa
+        type: SecurityTests
+        spec:
+          cloneCodebase: false
+          platform:
+            os: Linux
+            arch: Amd64
+          runtime:
+            type: Cloud
+            spec: {}
+          execution:
+            steps:
+              - parallel:
+                  - step:
+                      type: AquaTrivy
+                      name: Scan ecommerce-app - QA
+                      identifier: scan_ecommerce_qa
+                      spec:
+                        mode: orchestration
+                        config: default
+                        target:
+                          type: container
+                          name: ecommerce-sto-app
+                          variant: <+pipeline.sequenceId>
+                        advanced:
+                          log:
+                            level: info
+                          fail_on_severity: none
+                        privileged: true
+                        image:
+                          type: docker_v2
+                          tag: <+pipeline.sequenceId>
+                          name: YOUR_DOCKER_USERNAME/ecommerce-sto-app
+                          domain: index.docker.io
+                        sbom:
+                          format: spdx-json
+                      enforce:
+                        policySets:
+                          - YOUR_QA_POLICY_SET
+                      timeout: 10m
+                  - step:
+                      type: AquaTrivy
+                      name: Scan postgres - QA
+                      identifier: scan_postgres_qa
+                      spec:
+                        mode: orchestration
+                        config: default
+                        target:
+                          type: container
+                          name: postgres
+                          variant: 16-alpine
+                        advanced:
+                          log:
+                            level: info
+                          fail_on_severity: none
+                        image:
+                          type: docker_v2
+                          name: postgres
+                          tag: 16-alpine
+                          domain: index.docker.io
+                      enforce:
+                        policySets:
+                          - YOUR_QA_POLICY_SET
+                      timeout: 10m
+                  - step:
+                      type: AquaTrivy
+                      name: Scan nginx - QA
+                      identifier: scan_nginx_qa
+                      spec:
+                        mode: orchestration
+                        config: default
+                        target:
+                          type: container
+                          name: nginx
+                          variant: 1.27-alpine
+                        advanced:
+                          log:
+                            level: info
+                          fail_on_severity: none
+                        image:
+                          type: docker_v2
+                          name: nginx
+                          tag: 1.27-alpine
+                          domain: index.docker.io
+                      enforce:
+                        policySets:
+                          - YOUR_QA_POLICY_SET
+                      timeout: 10m
+    - stage:
+        name: Deploy to QA
+        identifier: deploy_to_qa
+        type: Deployment
+        spec:
+          deploymentType: Kubernetes
+          service:
+            serviceRef: YOUR_SERVICE_REF
+            serviceInputs:
+              serviceDefinition:
+                type: Kubernetes
+                spec:
+                  artifacts:
+                    primary:
+                      primaryArtifactRef: <+input>
+                      sources: <+input>
+          environment:
+            environmentRef: YOUR_QA_ENV_REF
+            deployToAll: false
+            infrastructureDefinitions:
+              - identifier: YOUR_QA_INFRA_REF
+          execution:
+            steps:
+              - step:
+                  type: ShellScript
+                  name: Create QA Namespace
+                  identifier: create_qa_namespace
+                  spec:
+                    shell: Bash
+                    executionTarget: {}
+                    source:
+                      type: Inline
+                      spec:
+                        script: kubectl create namespace qa --dry-run=client -o yaml | kubectl apply -f -
+                    environmentVariables: []
+                    outputVariables: []
+                  timeout: 5m
+              - step:
+                  type: K8sRollingDeploy
+                  name: Deploy to QA
+                  identifier: deploy_qa
+                  spec:
+                    skipDryRun: false
+                    pruningEnabled: false
+                  timeout: 10m
+            rollbackSteps:
+              - step:
+                  type: K8sRollingRollback
+                  name: Rollback QA
+                  identifier: rollback_qa
+                  spec: {}
+                  timeout: 10m
+        tags: {}
+        failureStrategies:
+          - onFailure:
+              errors:
+                - AllErrors
+              action:
+                type: StageRollback
+    - stage:
+        name: Scan - Prod
+        identifier: scan_prod
+        type: SecurityTests
+        spec:
+          cloneCodebase: false
+          platform:
+            os: Linux
+            arch: Amd64
+          runtime:
+            type: Cloud
+            spec: {}
+          execution:
+            steps:
+              - parallel:
+                  - step:
+                      type: AquaTrivy
+                      name: Scan ecommerce-app - Prod
+                      identifier: scan_ecommerce_prod
+                      spec:
+                        mode: orchestration
+                        config: default
+                        target:
+                          type: container
+                          name: ecommerce-sto-app
+                          variant: <+pipeline.sequenceId>
+                        advanced:
+                          log:
+                            level: info
+                          fail_on_severity: none
+                        privileged: true
+                        image:
+                          type: docker_v2
+                          tag: <+pipeline.sequenceId>
+                          name: YOUR_DOCKER_USERNAME/ecommerce-sto-app
+                          domain: index.docker.io
+                        sbom:
+                          format: spdx-json
+                      enforce:
+                        policySets:
+                          - YOUR_PROD_POLICY_SET
+                      timeout: 10m
+                  - step:
+                      type: AquaTrivy
+                      name: Scan postgres - Prod
+                      identifier: scan_postgres_prod
+                      spec:
+                        mode: orchestration
+                        config: default
+                        target:
+                          type: container
+                          name: postgres
+                          variant: 16-alpine
+                        advanced:
+                          log:
+                            level: info
+                          fail_on_severity: none
+                        image:
+                          type: docker_v2
+                          name: postgres
+                          tag: 16-alpine
+                          domain: index.docker.io
+                      enforce:
+                        policySets:
+                          - YOUR_PROD_POLICY_SET
+                      timeout: 10m
+                  - step:
+                      type: AquaTrivy
+                      name: Scan nginx - Prod
+                      identifier: scan_nginx_prod
+                      spec:
+                        mode: orchestration
+                        config: default
+                        target:
+                          type: container
+                          name: nginx
+                          variant: 1.27-alpine
+                        advanced:
+                          log:
+                            level: info
+                          fail_on_severity: none
+                        image:
+                          type: docker_v2
+                          name: nginx
+                          tag: 1.27-alpine
+                          domain: index.docker.io
+                      enforce:
+                        policySets:
+                          - YOUR_PROD_POLICY_SET
+                      timeout: 10m
+    - stage:
+        name: Deploy to Prod
+        identifier: deploy_to_prod
+        type: Deployment
+        spec:
+          deploymentType: Kubernetes
+          service:
+            serviceRef: YOUR_SERVICE_REF
+            serviceInputs:
+              serviceDefinition:
+                type: Kubernetes
+                spec:
+                  artifacts:
+                    primary:
+                      primaryArtifactRef: <+input>
+                      sources: <+input>
+          environment:
+            environmentRef: YOUR_PROD_ENV_REF
+            deployToAll: false
+            infrastructureDefinitions:
+              - identifier: YOUR_PROD_INFRA_REF
+          execution:
+            steps:
+              - step:
+                  type: ShellScript
+                  name: Create Prod Namespace
+                  identifier: create_prod_namespace
+                  spec:
+                    shell: Bash
+                    executionTarget: {}
+                    source:
+                      type: Inline
+                      spec:
+                        script: kubectl create namespace prod --dry-run=client -o yaml | kubectl apply -f -
+                    environmentVariables: []
+                    outputVariables: []
+                  timeout: 5m
+              - step:
+                  type: K8sRollingDeploy
+                  name: Deploy to Prod
+                  identifier: deploy_prod
+                  spec:
+                    skipDryRun: false
+                    pruningEnabled: false
+                  timeout: 10m
+            rollbackSteps:
+              - step:
+                  type: K8sRollingRollback
+                  name: Rollback Prod
+                  identifier: rollback_prod
+                  spec: {}
+                  timeout: 10m
+        tags: {}
+        failureStrategies:
+          - onFailure:
+              errors:
+                - AllErrors
+              action:
+                type: StageRollback
+  properties:
+    ci:
+      codebase:
+        repoName: sto-tidbits-complex-orchestration
+        build: <+input>
+        sparseCheckout: []
