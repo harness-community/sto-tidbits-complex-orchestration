@@ -199,7 +199,6 @@ Choose whichever fits your setup. If you select **Connect through a Harness Dele
    - `YOUR_SERVICE_REF` → `ecommerce-sto-service`
    - `YOUR_DEV_ENV_REF` / `YOUR_QA_ENV_REF` / `YOUR_PROD_ENV_REF` → environment identifiers
    - `YOUR_DEV_INFRA_REF` / `YOUR_QA_INFRA_REF` / `YOUR_PROD_INFRA_REF` → infrastructure identifiers
-   - Leave `YOUR_DEV_POLICY_SET`, `YOUR_QA_POLICY_SET`, `YOUR_PROD_POLICY_SET` as-is for now
 6. **Save**
 
 ---
@@ -273,11 +272,12 @@ Enable **Enforced** for each policy set after creating it.
 
 ## Step 7 — Attach Policy Sets to the Pipeline
 
-1. Open the pipeline and update the policy set placeholders:
-   - `YOUR_DEV_POLICY_SET` → `sto-dev-policy-set` (in all three Scan Dev steps)
-   - `YOUR_QA_POLICY_SET` → `sto-qa-policy-set` (in all three Scan QA steps)
-   - `YOUR_PROD_POLICY_SET` → `sto-prod-policy-set` (in all three Scan Prod steps)
-2. **Save**
+1. Open the pipeline → go to the **Scan - Dev** stage
+2. Click **Scan ecommerce-app - Dev** → go to **Advanced** → under **Policy Enforcement**, add `sto-dev-policy-set`
+3. Repeat for **Scan postgres - Dev** and **Scan nginx - Dev**
+4. Go to the **Scan - QA** stage → add `sto-qa-policy-set` to all three scan steps
+5. Go to the **Scan - Prod** stage → add `sto-prod-policy-set` to all three scan steps
+6. **Save**
 
 ---
 
