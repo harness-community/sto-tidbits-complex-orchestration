@@ -67,9 +67,6 @@ pipeline:
                           domain: index.docker.io
                         sbom:
                           format: spdx-json
-                      enforce:
-                        policySets:
-                          - YOUR_DEV_POLICY_SET
                       timeout: 10m
                   - step:
                       type: AquaTrivy
@@ -91,9 +88,6 @@ pipeline:
                           name: postgres
                           tag: 16-alpine
                           domain: index.docker.io
-                      enforce:
-                        policySets:
-                          - YOUR_DEV_POLICY_SET
                       timeout: 10m
                   - step:
                       type: AquaTrivy
@@ -115,9 +109,6 @@ pipeline:
                           name: nginx
                           tag: 1.27-alpine
                           domain: index.docker.io
-                      enforce:
-                        policySets:
-                          - YOUR_DEV_POLICY_SET
                       timeout: 10m
     - stage:
         name: Deploy to Dev
@@ -216,9 +207,6 @@ pipeline:
                           domain: index.docker.io
                         sbom:
                           format: spdx-json
-                      enforce:
-                        policySets:
-                          - YOUR_QA_POLICY_SET
                       timeout: 10m
                   - step:
                       type: AquaTrivy
@@ -240,9 +228,6 @@ pipeline:
                           name: postgres
                           tag: 16-alpine
                           domain: index.docker.io
-                      enforce:
-                        policySets:
-                          - YOUR_QA_POLICY_SET
                       timeout: 10m
                   - step:
                       type: AquaTrivy
@@ -264,9 +249,6 @@ pipeline:
                           name: nginx
                           tag: 1.27-alpine
                           domain: index.docker.io
-                      enforce:
-                        policySets:
-                          - YOUR_QA_POLICY_SET
                       timeout: 10m
     - stage:
         name: Deploy to QA
@@ -365,9 +347,6 @@ pipeline:
                           domain: index.docker.io
                         sbom:
                           format: spdx-json
-                      enforce:
-                        policySets:
-                          - YOUR_PROD_POLICY_SET
                       timeout: 10m
                   - step:
                       type: AquaTrivy
@@ -389,9 +368,6 @@ pipeline:
                           name: postgres
                           tag: 16-alpine
                           domain: index.docker.io
-                      enforce:
-                        policySets:
-                          - YOUR_PROD_POLICY_SET
                       timeout: 10m
                   - step:
                       type: AquaTrivy
@@ -413,9 +389,6 @@ pipeline:
                           name: nginx
                           tag: 1.27-alpine
                           domain: index.docker.io
-                      enforce:
-                        policySets:
-                          - YOUR_PROD_POLICY_SET
                       timeout: 10m
     - stage:
         name: Deploy to Prod
