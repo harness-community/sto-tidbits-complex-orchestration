@@ -22,14 +22,14 @@ This means security becomes a first-class citizen in your delivery pipeline — 
 
 ## What does this Tidbit demonstrate?
 
-A multi-service security scanning pipeline with environment-specific OPA governance policies.
+A multi-service security scanning pipeline with environment-specific OPA governance policies — shown in two runs.
 
 1. **Set up connectors** — GitHub, Docker Hub, and Kubernetes connectors.
 2. **Create environments and infrastructure** — Dev, QA, and Prod environments backed by Kubernetes namespaces.
-3. **Create OPA policies and policy sets** — Warn on Critical for Dev, block on Critical for QA, block on High and Critical for Prod.
-4. **Import the pipeline** — Build → Scan Dev → Deploy Dev → Scan QA → Deploy QA → Scan Prod → Deploy Prod.
-5. **Pass path** — Dev scans warn on Critical but continue. QA gate catches Critical CVEs — the pipeline stops here, protecting QA and Prod.
-6. **Failure path** — Change the QA policy to Warn — the pipeline proceeds to Prod where the High CVEs trigger the Prod gate.
+3. **Import and run the pipeline (first run)** — All seven stages succeed. App deploys to all three environments. But the Security Tests tab shows Critical and High CVEs across all three images — the pipeline is green, but vulnerable images just shipped to Prod.
+4. **Create OPA policies and policy sets** — Warn on Critical for Dev, Error and Exit on Critical for QA, Error and Exit on High and Critical for Prod. Attach them to the pipeline.
+5. **Run the pipeline again (second run)** — Dev warns, QA blocks. Same images, same CVEs — now the gate stops the deployment at QA before it reaches Prod.
+6. **Failure path** — Change the QA policy action to Warn — the pipeline proceeds to Prod where the Prod gate activates on High and Critical CVEs.
 
 ---
 
@@ -63,6 +63,7 @@ Before you start, make sure you have:
 - A Kubernetes cluster with a Harness Delegate installed
 - A Docker Hub account
 - A GitHub Personal Access Token with `repo` scope
+- A fork of the [sto-tidbits-complex-orchestration](https://github.com/harness-community/sto-tidbits-complex-orchestration) repository — the Harness Community repo is read-only, so fork it to your own GitHub account before you start
 
 ---
 
@@ -183,9 +184,40 @@ Choose whichever fits your setup. If you select **Connect through a Harness Dele
 
 ---
 
-## Step 4 — Create OPA Policies and Policy Sets
+## Step 4 — Import the Pipeline
 
-The pipeline uses OPA governance policies to control the security gate behavior at each environment. You need three policies and three policy sets.
+1. Open `.harness/pipeline.yaml` and update the placeholders:
+   - `YOUR_PROJECT_ID` → your Harness project identifier
+   - `YOUR_ORG_ID` → your Harness org identifier
+   - Commit and push to your fork
+2. Go to **Deployments → Pipelines → Import from Git**
+3. Select `sto-github-connector`, repo: your fork of `sto-tidbits-complex-orchestration`, file: `.harness/pipeline.yaml`
+4. Click **Import**
+5. Update remaining placeholders in the pipeline:
+   - `YOUR_DOCKERHUB_CONNECTOR` → Docker Hub connector identifier
+   - `YOUR_DOCKER_USERNAME` → Docker Hub username
+   - `YOUR_SERVICE_REF` → `ecommerce-sto-service`
+   - `YOUR_DEV_ENV_REF` / `YOUR_QA_ENV_REF` / `YOUR_PROD_ENV_REF` → environment identifiers
+   - `YOUR_DEV_INFRA_REF` / `YOUR_QA_INFRA_REF` / `YOUR_PROD_INFRA_REF` → infrastructure identifiers
+   - Leave `YOUR_DEV_POLICY_SET`, `YOUR_QA_POLICY_SET`, `YOUR_PROD_POLICY_SET` as-is for now
+6. **Save**
+
+---
+
+## Step 5 — First Run: Show the Problem
+
+1. Go to **Deployments → Pipelines → STO Complex Orchestration Pipeline → Run**
+2. Watch all seven stages complete — Build, Scan Dev, Deploy Dev, Scan QA, Deploy QA, Scan Prod, Deploy Prod
+3. The pipeline succeeds. The app is deployed to all three environments.
+4. Once the pipeline completes, go to the **Security Tests** tab on the pipeline execution
+5. Look at the findings — Critical and High CVEs across all three images. The pipeline is green, but vulnerable images just shipped to Prod.
+6. This is the problem. A passing scan without a policy gate is not a security gate — it's just visibility.
+
+---
+
+## Step 6 — Create OPA Policies and Policy Sets
+
+Now add the gate. You need three policies and three policy sets — one per environment.
 
 **Create the policies**
 
@@ -239,40 +271,30 @@ Enable **Enforced** for each policy set after creating it.
 
 ---
 
-## Step 5 — Import the Pipeline
+## Step 7 — Attach Policy Sets to the Pipeline
 
-1. Open `.harness/pipeline.yaml` and update the placeholders:
-   - `YOUR_PROJECT_ID` → your Harness project identifier
-   - `YOUR_ORG_ID` → your Harness org identifier
-   - Commit and push
-2. Go to **Deployments → Pipelines → Import from Git**
-3. Select `sto-github-connector`, repo: `harness-community/sto-tidbits-complex-orchestration`, file: `.harness/pipeline.yaml`
-4. Click **Import**
-5. Update remaining placeholders in the pipeline:
-   - `YOUR_DOCKERHUB_CONNECTOR` → Docker Hub connector identifier
-   - `YOUR_DOCKER_USERNAME` → Docker Hub username
-   - `YOUR_SERVICE_REF` → `ecommerce-sto-service`
-   - `YOUR_DEV_ENV_REF` / `YOUR_QA_ENV_REF` / `YOUR_PROD_ENV_REF` → environment identifiers
-   - `YOUR_DEV_INFRA_REF` / `YOUR_QA_INFRA_REF` / `YOUR_PROD_INFRA_REF` → infrastructure identifiers
-6. **Save**
+1. Open the pipeline and update the policy set placeholders:
+   - `YOUR_DEV_POLICY_SET` → `sto-dev-policy-set` (in all three Scan Dev steps)
+   - `YOUR_QA_POLICY_SET` → `sto-qa-policy-set` (in all three Scan QA steps)
+   - `YOUR_PROD_POLICY_SET` → `sto-prod-policy-set` (in all three Scan Prod steps)
+2. **Save**
 
 ---
 
-## Step 6 — Run the Pipeline (Pass Path → Gate Activates at QA)
+## Step 8 — Second Run: The Gate Activates
 
-1. Go to **Deployments → Pipelines → STO Complex Orchestration Pipeline → Run**
+1. Run the pipeline again
 2. Watch the execution:
-   - **Build** — Docker image built and pushed to Docker Hub
-   - **Scan - Dev** — Three Trivy scans run in parallel. Critical CVEs found — the `sto-dev-policy-set` records a **warning** but the pipeline continues
+   - **Scan - Dev** — Three Trivy scans run. Critical CVEs found — the `sto-dev-policy-set` records a **warning**, pipeline continues
    - **Deploy to Dev** — App deploys to `dev` namespace
-   - **Scan - QA** — Three Trivy scans run in parallel. Critical CVEs found — the `sto-qa-policy-set` **blocks** the stage
-   - QA and Prod deployments are skipped
-3. Open the **Policy Evaluations** tab to see the full picture — three warnings for Dev (Critical found, pipeline allowed to continue) and three failures for QA (Critical found, pipeline blocked)
-4. This is the expected behavior. Dev is for innovation — warnings surface the risk without stopping the developer. QA is the first real gate.
+   - **Scan - QA** — Three Trivy scans run. Critical CVEs found — the `sto-qa-policy-set` **blocks** the stage
+   - Deploy QA and all Prod stages are skipped
+3. Open the **Policy Evaluations** tab — three warnings for Dev, three failures for QA
+4. Same images. Same CVEs. First run: everything deployed. Second run: stopped at QA. That's the OPA policy gate working.
 
 ---
 
-## Step 7 — Observe the Failure Path (Gate Activates at Prod)
+## Step 9 — Observe the Failure Path (Gate Activates at Prod)
 
 To demonstrate the Prod gate specifically, change the QA policy set action from **Error and Exit** to **Warn** so the pipeline proceeds past QA:
 
