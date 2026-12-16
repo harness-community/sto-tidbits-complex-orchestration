@@ -150,6 +150,7 @@ Choose whichever fits your setup. If you select **Connect through a Harness Dele
 ---
 
 ## Step 2 — Create Environments and Infrastructure
+> **Note:** The infrastructure definition tells Harness which namespace to deploy into, but it does not create that namespace in the cluster. The pipeline handles this — each Deploy stage includes a **Create Namespace** shell step that runs `kubectl create namespace` before the deployment. The namespaces (`dev`, `qa`, `prod`) are created automatically on first run.
 
 **Dev Environment**
 1. Go to **Deployments → Environments → + New Environment**
@@ -179,7 +180,7 @@ Choose whichever fits your setup. If you select **Connect through a Harness Dele
 1. Go to **Deployments → Services → + New Service**
 2. Name: `ecommerce-sto-service`
 3. Add manifest: GitHub connector → repo `sto-tidbits-complex-orchestration` → paths `k8s/deployment.yaml`, `k8s/service.yaml` → values `k8s/values.yaml`
-4. Add artifact: Docker Hub connector → image `YOUR_DOCKER_USERNAME/ecommerce-sto-app` → tag: `<+input>`
+4. Add artifact: Docker Hub connector → image `YOUR_DOCKER_USERNAME/ecommerce-sto-app` → tag: `<+pipeline.sequenceId>`
 5. **Save**
 
 ---
